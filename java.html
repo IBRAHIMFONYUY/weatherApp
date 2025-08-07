@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App</title>
+    <script src="tailwind.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .weather-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            backdrop-filter: blur(10px);
+        }
+
+        .forecast-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .search-input {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .search-input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .weather-icon {
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.2));
+        }
+
+        .loading {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-blue-400 via-purple-500 to-pink-500  md:bg-gradient-to-br md:from-blue-500 md:via-purple-600 md:to-pink-700">
+    <div class="container mx-auto px-4 py-8">
+
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-white mb-2">Weather App</h1>
+            <p class="text-white/80">Get current weather and 5-day forecast</p>
+        </div>
+
+        <!-- Search Section -->
+        <div class="max-w-md mx-auto mb-8">
+            <div class="relative">
+                <input type="text" id="cityInput" placeholder="Enter city name..."
+                    class="search-input w-full px-4 py-3 rounded-lg text-white placeholder-white/70 focus:outline-none focus:ring-2 focus:ring-white/50">
+                <button id="searchBtn"
+                    class="absolute right-2 top-1/2 transform -translate-y-1/2 bg-white/20 hover:bg-white/30 px-4 py-2 rounded-md text-white font-medium transition-all duration-200">
+                    Search
+                </button>
+            </div>
+        </div>
+
+        <!-- Current Weather Card -->
+        <div id="currentWeather" class="max-w-2xl mx-auto mb-8 hidden">
+            <div class="weather-card rounded-2xl p-8 text-white shadow-2xl">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h2 id="cityName" class="text-3xl font-bold mb-2">Yaounde</h2>
+                        <p id="currentDate" class="text-white/80"></p>
+                        <p id="currentDateTime" class="text-white/80"></p>
+                    </div>
+                    <div class="text-right">
+                        <div id="currentTemp" class="text-5xl font-bold mb-2">22°C</div>
+                        <div id="weatherDesc" class="text-white/90 capitalize">Sunny</div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-center mb-6">
+                    <div id="weatherIcon" class="text-6xl weather-icon">☀️</div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-4 text-center">
+                    <div class="forecast-card rounded-lg p-4">
+                        <div class="text-white/70 text-sm mb-1">Feels like</div>
+                        <div id="feelsLike" class="text-xl font-semibold">25°C</div>
+                    </div>
+                    <div class="forecast-card rounded-lg p-4">
+                        <div class="text-white/70 text-sm mb-1">Humidity</div>
+                        <div id="humidity" class="text-xl font-semibold">65%</div>
+                    </div>
+                    <div class="forecast-card rounded-lg p-4">
+                        <div class="text-white/70 text-sm mb-1">Wind</div>
+                        <div id="windSpeed" class="text-xl font-semibold">12 km/h</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5-Day Forecast -->
+        <div id="forecast" class="max-w-4xl mx-auto hidden">
+            <h3 class="text-2xl font-bold text-white mb-6 text-center">10-Day Forecast</h3>
+            <div id="forecastCards" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <!-- Forecast cards will be inserted here -->
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="text-center text-white hidden">
+            <div class="loading text-4xl mb-4">🌤️</div>
+            <p class="text-xl">Loading weather data...</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="error" class="max-w-md mx-auto text-center hidden">
+            <div class="bg-red-500/20 border border-red-500/50 rounded-lg p-6 text-white">
+                <div class="text-4xl mb-4">❌</div>
+                <h3 class="text-xl font-semibold mb-2">City Not Found</h3>
+                <p class="text-white/80">Please check the spelling and try again.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Weather data storage
+        const weatherData = {};
+        const ApiKey = 'SR4KE2M99T9AGCV5FHBU3UK2G'
+
+        
+
+
+
+        // DOM elements
+        const cityInput = document.getElementById('cityInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const currentWeather = document.getElementById('currentWeather');
+        const forecast = document.getElementById('forecast');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+
+        // Current date
+        function updateCurrentDate() {
+            const now = new Date();
+            const options = {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            };
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        // Search functionality
+        async function searchWeather() {
+            const city = cityInput.value.trim().toLowerCase();
+            const startDate = new Date().toISOString().split('T')[0]; //date now
+            const endDate = new Date(new Date().setDate(new Date().getDate() + 9)).toISOString().split('T')[0]; // 5 days ater
+            
+            if (!city) {
+                showError();
+                return;
+            }
+            
+            let url = `https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/${city}/${startDate}/${endDate}/?key=${ApiKey}`
+            
+            showLoading();
+            try {
+                const response = await fetch(url)
+                 
+                if (!response.ok) {
+                    throw new Error('Network response was not ok' + response.statusText);
+                }
+                const data = await response.json()
+                console.log(data); // shw the full JSON response
+                if (!city) {
+                    showError();
+                    return;
+                }
+
+                weatherData[city] = {
+                    current: {
+                        city: data.address,
+                        temp: data.currentConditions.temp,
+                        description: data.currentConditions.description,
+                        icon: data.currentConditions.icon,
+                        feelsLike: data.currentConditions.feelslike,
+                        humidity: data.currentConditions.humidity,
+                        windSpeed: data.currentConditions.windspeed,
+                        datetime: data.currentConditions.datetime
+                    },
+                    forecast: data.days.map(day => ({
+                        day: day.datetime,
+                        icon: day.icon,
+                        high: day.tempmax,
+                        low: day.tempmin,
+                        desc: day.description
+                    }))
+                };
+                //current weather icon mapping
+                if(weatherData[city].current.icon=='partly-cloudy-day'){
+                    weatherData[city].current.icon='🌧'
+                }
+                else if(weatherData[city].current.icon=='partly-cloudy-night'){
+                    weatherData[city].current.icon='🌙'
+                }
+                else if(weatherData[city].current.icon=='clear-day'){
+                    weatherData[city].current.icon='☀️'
+                }
+                else if(weatherData[city].current.icon=='clear-night'){
+                    weatherData[city].current.icon='🌕'
+                }
+                else if(weatherData[city].current.icon=='rain'){
+                    weatherData[city].current.icon='🌧️'
+                }
+                else if(weatherData[city].current.icon=='snow'){
+                    weatherData[city].current.icon='❄️'
+                }
+                else if(weatherData[city].current.icon=='fog'){
+                    weatherData[city].current.icon='🌫️'
+                }
+                else if(weatherData[city].current.icon=='wind'){
+                    weatherData[city].current.icon='💨'
+                }
+                else if(weatherData[city].current.icon=='hail'){
+                    weatherData[city].current.icon='🌨️ '
+                }
+                else if(weatherData[city].current.icon=='sleet'){
+                    weatherData[city].current.icon='🌧️'
+                }
+                else if(weatherData[city].current.icon=='thunderstorm'){
+                    weatherData[city].current.icon='⛈️'
+                }
+                else if(weatherData[city].current.icon=='tornado'){
+                    weatherData[city].current.icon='🌪️'
+                }
+                else if(weatherData[city].current.icon=='cloudy'){
+                    weatherData[city].current.icon='☁️'
+                }
+
+                //current weather forcast mapping
+                weatherData[city].forecast.forEach(day => {
+                    if(day.icon=='partly-cloudy-day'){ 
+                        day.icon='⛅'
+                    }
+                    else if(day.icon=='partly-cloudy-night'){
+                        day.icon='🌙'
+                    }
+                    else if(day.icon=='clear-day'){
+                        day.icon='☀️'
+                    }
+                    else if(day.icon=='clear-night'){
+                        day.icon='🌕'
+                    }
+                    else if(day.icon=='rain'){
+                        day.icon='🌧️'
+                    }
+                    else if(day.icon=='snow'){
+                        day.icon='❄️'
+                    }
+                    else if(day.icon=='fog'){
+                        day.icon='🌫️'
+                    }
+                    else if(day.icon=='wind'){
+                        day.icon='💨'
+                    }
+                    else if(day.icon=='hail'){
+                        day.icon='🌨️ '
+                    }
+                    else if(day.icon=='sleet'){
+                        day.icon='🌧️'
+                    }
+                    else if(day.icon=='thunderstorm'){
+                        day.icon='⛈️'
+                    }
+                    else if(day.icon=='tornado'){
+                        day.icon='🌪️'
+                    }
+                    else if(day.icon=='cloudy'){
+                        day.icon='☁️'
+                    }
+                });
+
+                // Simulte API delay
+                setTimeout(() => {
+                    if (weatherData[city]) {
+                        displayWeather(weatherData[city]);
+                    } else {
+                        showError();
+                    }
+                }, 1000);
+
+            } catch (error) {
+                console.error('Error fetching weather data:', error);
+                showError();
+            } finally {
+                console.log('Weather data fetch attempt completed.');
+            }
+
+
+
+
+
+
+
+
+
+        }
+
+        // Display weather data
+        function displayWeather(data) {
+            hideAllStates();
+            
+            // Update current weather
+            document.getElementById('cityName').textContent = data.current.city;
+            document.getElementById('currentDateTime').textContent = data.current.datetime;
+            document.getElementById('currentTemp').textContent = `${data.current.temp}°C`;
+            document.getElementById('weatherDesc').textContent = data.current.description;
+            document.getElementById('weatherIcon').textContent = data.current.icon;
+            document.getElementById('feelsLike').textContent = `${data.current.feelsLike}°C`;
+            document.getElementById('humidity').textContent = `${data.current.humidity}%`;
+            document.getElementById('windSpeed').textContent = `${data.current.windSpeed} km/h`;
+
+            updateCurrentDate();
+
+            // Update forecast
+            const forecastCards = document.getElementById('forecastCards');
+            forecastCards.innerHTML = '';
+
+            data.forecast.forEach(day => {
+                const card = document.createElement('div');
+                card.className = 'forecast-card rounded-lg p-4 text-center text-white';
+                card.innerHTML = `
+                    <div class="text-sm font-medium mb-2">${day.day}</div>
+                    <div class="text-3xl mb-2">${day.icon}</div>
+                    <div class="text-lg font-semibold mb-1">${day.high}°</div>
+                    <div class="text-sm text-white/70 mb-2">${day.low}°</div>
+                    <div class="text-xs text-white/80">${day.desc}</div>
+                `;
+                forecastCards.appendChild(card);
+            });
+
+            currentWeather.classList.remove('hidden');
+            forecast.classList.remove('hidden');
+        }
+
+        // Show loading state
+        function showLoading() {
+            hideAllStates();
+            loading.classList.remove('hidden');
+        }
+
+        // Show error state
+        function showError() {
+            hideAllStates();
+            error.classList.remove('hidden');
+        }
+
+        // Hide all states
+        function hideAllStates() {
+            currentWeather.classList.add('hidden');
+            forecast.classList.add('hidden');
+            loading.classList.add('hidden');
+            error.classList.add('hidden');
+        }
+
+        // Event listeners
+        searchBtn.addEventListener('click', async () => await searchWeather());
+        cityInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                searchWeather();
+            }
+        });
+
+        // Load defalt city on page load
+        window.addEventListener('load', () => {
+            cityInput.value = 'Yaounde';
+            searchWeather();
+        });
+
+
+    </script>
+
+</html>
